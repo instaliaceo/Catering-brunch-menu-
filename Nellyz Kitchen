@@ -1,0 +1,729 @@
+import { useState, useEffect } from "react";
+
+const FORMSPREE_ENDPOINT = "https://formspree.io/f/xwvalagz";
+
+const PACKAGES = [
+  { id: "pick6",  label: "Pick 6",          price: 1000, picks: 6,  drinks: 2, serves: "Up to 25 guests", desc: "6 menu items + 2 free drink selections" },
+  { id: "pick8",  label: "Pick 8",          price: 1500, picks: 8,  drinks: 2, serves: "Up to 35 guests", desc: "8 menu items + 2 free drink selections", badge: "MOST POPULAR" },
+  { id: "pick10", label: "Pick 10",         price: 1800, picks: 10, drinks: 2, serves: "Up to 40+ guests", desc: "10 menu items + 2 free drink selections" },
+  { id: "byo",    label: "Build Your Own",  price: null, picks: 0,  drinks: 0, serves: "Custom",           desc: "Order by the pan — 20 servings per pan, minimum 2 dishes", byo: true },
+];
+
+const FREE_BREAD_OPTIONS = [
+  { id: "fb1", name: "Buttermilk Biscuits",       desc: "Scratch made, whipped honey butter and jam" },
+  { id: "fb2", name: "Buttered Toast",             desc: "Thick cut brioche or sourdough, whipped butter" },
+  { id: "fb3", name: "Classic French Toast",       desc: "Thick brioche, powdered sugar, maple syrup" },
+  { id: "fb4", name: "Pancakes",                   desc: "Fluffy buttermilk, maple syrup, whipped butter" },
+  { id: "fb5", name: "Classic Buttery Pancakes",   desc: "Extra buttery batter, warm maple syrup, powdered sugar" },
+  { id: "fb6", name: "Classic Buttery Waffles",    desc: "Crispy Belgian waffle, butter, golden syrup" },
+  { id: "fb7", name: "Opt Out — Ordering Specialty Bread", desc: "I'll select a specialty bread option instead", optOut: true },
+];
+
+const MENU = {
+  Mains: [
+    { id: "m1",  name: "Jerk Fried Chicken Biscuit",       desc: "Crispy jerk-seasoned fried chicken, pepper jack, honey butter, scratch biscuit",                          panPrice: 160 },
+    { id: "m2",  name: "Oxtail Hash",                       desc: "Slow braised oxtail, crispy potatoes, fried egg, oxtail jus, scotch bonnet aioli",                        panPrice: 220 },
+    { id: "m3",  name: "Chorizo Taco",                      desc: "Seasoned chorizo, fried egg, fresh salsa, crema, corn tortilla",                                           panPrice: 140 },
+    { id: "m4",  name: "Blackened Shrimp & Grits",          desc: "Stone ground grits, Cajun cream sauce — free upgrade to jerk shrimp w/ scotch bonnet aioli available",    panPrice: 180 },
+    { id: "m5",  name: "Salmon Croquettes",                 desc: "Pan fried patties, creamy dill sauce, served with grits",                                                  panPrice: 160 },
+    { id: "m6",  name: "Loaded Breakfast Burrito",          desc: "Fried potatoes, scrambled eggs, chorizo, cheddar, salsa verde",                                            panPrice: 120 },
+    { id: "m7",  name: "Chicken & Waffles",                 desc: "Crispy fried chicken, Belgian waffle, honey butter, maple syrup",                                          panPrice: 180 },
+    { id: "m8",  name: "Fried Pork Chops",                  desc: "Thin cut, golden fried, served with choice of side",                                                        panPrice: 150 },
+    { id: "m9",  name: "Smothered Pork Chops",              desc: "Slow cooked in rich onion gravy, served over grits",                                                        panPrice: 170 },
+    { id: "m10", name: "Steak & Eggs",                      desc: "Seared sirloin, two eggs any style, seasoned potatoes",                                                     panPrice: 260 },
+    { id: "m11", name: "Hamburger Steak",                   desc: "Seasoned beef patty, smothered onion gravy, served with potatoes",                                         panPrice: 180 },
+    { id: "m12", name: "Lamb Chop — Miso Onion Glaze",      desc: "Pan seared mini lamb chops, miso caramelized onion, chimichurri",                                          panPrice: 320 },
+    { id: "m13", name: "Crab Cake Benedict",                desc: "Jumbo lump crab cake or salmon patty, old bay hollandaise, brioche",                                       panPrice: 280 },
+  ],
+  Sides: [
+    { id: "s1",  name: "Stone Ground Grits",                desc: "Creamy slow cooked grits — with or without cheese",                                                         panPrice: 65  },
+    { id: "s2",  name: "Fried Sweet Plantains",             desc: "Scotch bonnet honey drizzle",                                                                               panPrice: 60  },
+    { id: "s3",  name: "Crispy Hash Browns",                desc: "Shredded, pan fried, well seasoned",                                                                        panPrice: 55  },
+    { id: "s4",  name: "Home Fries w/ Onions & Peppers",    desc: "Diced potatoes, bell peppers, caramelized onions",                          tag: "UPCHARGE",                panPrice: 70  },
+    { id: "s5",  name: "Buttered Potatoes",                 desc: "Roasted, herb butter, garlic finish",                                                                       panPrice: 60  },
+    { id: "s6",  name: "Garlic Mashed Potatoes",            desc: "Creamy, roasted garlic, butter finish",                                                                     panPrice: 70  },
+    { id: "s7",  name: "Creamy Mashed Potatoes",            desc: "Classic smooth mashed potatoes, herb butter",                                                               panPrice: 65  },
+    { id: "s8",  name: "Loaded Baked Potato",               desc: "Choose toppings: cheddar, sour cream, bacon, chives, broccoli — add protein: oxtail, jerk chicken, lobster", panPrice: 110 },
+    { id: "s9",  name: "Mac Skillet — Lobster",             desc: "Creamy mac, fresh lobster, old bay butter crust",                                                            panPrice: 200 },
+    { id: "s10", name: "Mac Skillet — Seafood",             desc: "Shrimp, crab, scallops, five cheese blend",                                                                 panPrice: 180 },
+    { id: "s11", name: "Mac Skillet — Bacon",               desc: "Crispy bacon, smoked cheddar, caramelized onion",                                                           panPrice: 90  },
+    { id: "s12", name: "Mac Skillet — Classic 5 Cheese",    desc: "Sharp cheddar, gruyère, gouda, fontina, parmesan",                                                          panPrice: 85  },
+    { id: "s13", name: "Mac Skillet — Oxtail",              desc: "Braised oxtail, jus reduction, pepper jack",                                                                panPrice: 160 },
+    { id: "s14", name: "Mac Skillet — Jerk Chicken",        desc: "Jerk chicken, scotch bonnet cream, pepper jack",                                                            panPrice: 120 },
+    { id: "s15", name: "Mac Skillet — White Mac",           desc: "Béchamel base, white cheddar, gruyère, herbs",                                                              panPrice: 80  },
+    { id: "s16", name: "Esquites Street Corn Cups",         desc: "Cotija, lime crema, tajín — individual servings",                                                            panPrice: 70  },
+    { id: "s17", name: "Fried Okra",                        desc: "Cornmeal crusted, comeback sauce",                                                                          panPrice: 65  },
+    { id: "s18", name: "Candied Yams",                      desc: "Brown sugar, cinnamon, caramelized",                                                                        panPrice: 65  },
+    { id: "s19", name: "Mango Avocado Salad",               desc: "Lime dressing, chili flake, red onion",                                                                     panPrice: 70  },
+    { id: "s20", name: "Watermelon Feta Mint Salad",        desc: "Fresh watermelon, crumbled feta, mint, balsamic glaze",                                                     panPrice: 75  },
+    { id: "s21", name: "Fruit Salad",                       desc: "Fresh seasonal fruit medley",                                                                               panPrice: 70  },
+    { id: "s22", name: "Black Eyed Pea Salad",              desc: "Fresh herbs, lemon vinaigrette, diced peppers",                                                             panPrice: 60  },
+    { id: "s23", name: "Rice & Peas",                       desc: "Coconut milk, kidney beans, thyme",                                                                         panPrice: 60  },
+    { id: "s24", name: "Smothered Cabbage",                 desc: "Slow cooked, smoked turkey, onion garlic",                                                                  panPrice: 65  },
+    { id: "s25", name: "Deviled Eggs",                      desc: "Paprika, mustard, sweet relish",                                                                            panPrice: 60  },
+    { id: "s26", name: "Fried Apples",                      desc: "Cinnamon butter, brown sugar, warm",                                                                        panPrice: 55  },
+    { id: "s27", name: "Seasonal Fruit Skewers",            desc: "Fresh fruit, honey yogurt dip",                                                                             panPrice: 70  },
+    { id: "s28", name: "Biscuits & Gravy",                  desc: "Scratch buttermilk biscuits, sawmill sausage gravy",                                                        panPrice: 75  },
+  ],
+  Drinks: [
+    { id: "d1",  name: "Signature Mimosa Bar",              desc: "Mango, passion fruit, peach",                                                                               panPrice: 180 },
+    { id: "d2",  name: "Brown Sugar Cold Brew",             desc: "Oat milk, vanilla, brown sugar syrup",                                                                      panPrice: 120 },
+    { id: "d3",  name: "Fresh Pressed Juice",               desc: "Rotating seasonal selection",                                                                               panPrice: 100 },
+    { id: "d4",  name: "Jamaican Sorrel",                   desc: "Hibiscus, ginger, spiced — served cold",                                                                    panPrice: 80  },
+    { id: "d5",  name: "Sweet Tea",                         desc: "House brewed, perfectly sweet",                                                                             panPrice: 60  },
+    { id: "d6",  name: "Fresh Lemonade",                    desc: "Made to order, fresh squeezed",                                                                             panPrice: 70  },
+    { id: "d7",  name: "Infused Water Station",             desc: "Cucumber mint, strawberry lemon, pineapple ginger",                                                         panPrice: 50  },
+  ],
+  Desserts: [
+    { id: "ds1", name: "Beignets",                          desc: "New Orleans style, powdered sugar, 3 dipping sauces",                                                       panPrice: 80  },
+    { id: "ds2", name: "Mini Red Velvet Pancake Stacks",    desc: "Cream cheese drizzle, fresh berry garnish",                                                                 panPrice: 90  },
+    { id: "ds3", name: "Sweet Potato Pound Cake Bites",     desc: "Cream cheese glaze, candied pecans",                                                                        panPrice: 85  },
+    { id: "ds4", name: "Mini Pound Cakes",                  desc: "Individual portions, cream cheese frosting",                                                                panPrice: 80  },
+  ],
+  "Specialty Bread": [
+    { id: "b2",  name: "Sweet Potato Biscuits",             desc: "Slightly sweet, fluffy, honey butter",                                                                      panPrice: 60  },
+    { id: "b3",  name: "Jalapeño Cheddar Drop Biscuits",    desc: "Flaky, pull-apart, served warm",                                                                            panPrice: 60  },
+    { id: "b4",  name: "Brown Butter Cornbread Muffins",    desc: "Honey glaze, sea salt finish",                                                                              panPrice: 60  },
+    { id: "b5",  name: "Banana Pudding Croissant",          desc: "Flaky croissant, banana purée crème filling & topping, nilla wafer topping, rum caramel drizzle",          panPrice: 85  },
+    { id: "b6",  name: "Plain Croissant",                   desc: "Buttery flaky croissant", tag: "UPCHARGE",                                                                  panPrice: 65  },
+    { id: "b8",  name: "Coconut French Toast",              desc: "Coconut milk batter, rum caramel drizzle, fresh mango",                                                     panPrice: 80  },
+    { id: "b9",  name: "Biscoff French Toast",              desc: "Biscoff spread, cookie butter glaze, caramelized crust",                                                    panPrice: 80  },
+    { id: "b10", name: "Oreo French Toast",                 desc: "Crushed Oreo crust, cookies & cream drizzle",                                                               panPrice: 80  },
+  ],
+  "Egg Rolls": [
+    { id: "er1", name: "The Island Roll",                   desc: "Jerk chicken, coconut rice & peas, pepper jack — mango habanero dip",                 tag: "Caribbean Soul", panPrice: 80  },
+    { id: "er2", name: "The Oxtail Roll",                   desc: "Braised oxtail, collard greens, fried plantain strips, rice & peas, pepper jack — scotch bonnet aioli", tag: "Caribbean Soul", panPrice: 100 },
+    { id: "er3", name: "The Miso Soul Roll",                desc: "Honey fried chicken, smothered cabbage, creamy mac & cheese — honey ginger soy dipping sauce", tag: "Japanese Soul", panPrice: 90 },
+    { id: "er4", name: "The Umami Roll",                    desc: "Teriyaki short rib, mac & cheese, crispy shallots, nori — wasabi honey mustard",      tag: "Japanese Soul",  panPrice: 90  },
+  ],
+  "Add-Ons": [
+    { id: "ao1",  name: "Waffle Bar",           desc: "Build your own waffle station with toppings" },
+    { id: "ao2",  name: "Cheese Board",         desc: "Artisan cheeses, charcuterie, crackers, fresh fruit" },
+    { id: "ao3",  name: "Chocolate Fountain",   desc: "Premium dark and milk chocolate with dipping items" },
+    { id: "ao4",  name: "Açaí Bowl Bar",        desc: "Build your own açaí bowls with granola and toppings" },
+    { id: "ao5",  name: "Red Velvet Pancakes",  desc: "Vibrant red velvet batter, cream cheese drizzle" },
+    { id: "ao6",  name: "Churro Bites",         desc: "Cinnamon sugar, dulce de leche, chocolate sauce" },
+    { id: "ao7",  name: "Coffee & Cold Brew Bar", desc: "Full service coffee station with cold brew, creamers, and syrups" },
+    { id: "ao8",  name: "French Toast Flight",  desc: "Classic, Coconut, Biscoff & Oreo French toast — individual portions for tasting",             tag: "FLIGHT" },
+    { id: "ao9",  name: "Dessert Flight",        desc: "Mini beignets, pound cake bites, pancake stacks & more",                                      tag: "FLIGHT" },
+    { id: "ao10", name: "Mimosa Flight",         desc: "4 mini mimosas — mango, passion fruit, peach & classic",                                      tag: "FLIGHT" },
+    { id: "ao11", name: "Lemonade Flight",       desc: "4 flavors — classic, strawberry, mango chili & lavender",                                     tag: "FLIGHT" },
+    { id: "ao12", name: "Seafood Flight",        desc: "Shrimp, crab cake bites, lobster mac bites & blackened fish",                                  tag: "FLIGHT" },
+    { id: "ao13", name: "Seafood Tower",         desc: "Whole shrimp, snow crab clusters, oysters, lobster tail & dipping sauces",                    tag: "TOWER"  },
+    { id: "ao14", name: "Iced Coffee Flight",    desc: "4 mini iced coffees — brown sugar cold brew, vanilla latte, mocha & caramel",                 tag: "FLIGHT" },
+    { id: "ao15", name: "Iced Coffee Tower",     desc: "Cold brew station with flavored syrups, creamers, cold foam — served in tall cups",           tag: "TOWER"  },
+    { id: "ao16", name: "Grits Flight",          desc: "4 mini skillets — classic butter, sharp cheddar, jerk shrimp & oxtail grits",                 tag: "FLIGHT" },
+  ],
+};
+
+const ALLERGY_OPTIONS = [
+  { id: "none",      label: "No Known Allergies",       icon: "✓"  },
+  { id: "dairy",     label: "Dairy",                    icon: "🥛" },
+  { id: "nuts",      label: "Tree Nuts / Peanuts",      icon: "🥜" },
+  { id: "gluten",    label: "Gluten / Wheat",           icon: "🌾" },
+  { id: "shellfish", label: "Shellfish",                icon: "🦐" },
+  { id: "eggs",      label: "Eggs",                     icon: "🥚" },
+  { id: "soy",       label: "Soy",                      icon: "🫘" },
+  { id: "other",     label: "Other (specify in notes)", icon: "⚠️" },
+];
+
+const MENU_CATS = ["Mains", "Sides", "Drinks", "Desserts", "Specialty Bread", "Egg Rolls", "Add-Ons"];
+const ALL_CATS  = ["Free Bread", ...MENU_CATS, "Build Your Own"];
+
+const CAT_ICONS = {
+  "Free Bread": "🧇", Mains: "🍳", Sides: "🥘", Drinks: "🥤",
+  Desserts: "🍮", "Specialty Bread": "🥐", "Egg Rolls": "🥢",
+  "Add-Ons": "✨", "Build Your Own": "🛒",
+};
+const CAT_COLORS = {
+  "Free Bread": "#2A7E5A", Mains: "#E05C2A", Sides: "#C8A951", Drinks: "#4A90D9",
+  Desserts: "#9B4DCA", "Specialty Bread": "#C0773D", "Egg Rolls": "#D4465A",
+  "Add-Ons": "#888", "Build Your Own": "#C8A951",
+};
+
+const fmt  = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+const fmtP = (n) => `$${n}`;
+
+const INFO_FIELDS = [
+  { key: "name",   label: "Full Name",         placeholder: "Full Name",        type: "text",   full: true  },
+  { key: "email",  label: "Email Address",     placeholder: "your@email.com",   type: "email",  full: false },
+  { key: "phone",  label: "Phone Number",      placeholder: "(555) 000-0000",   type: "tel",    full: false },
+  { key: "date",   label: "Event Date",        placeholder: "",                 type: "date",   full: false },
+  { key: "guests", label: "Number of Guests",  placeholder: "e.g. 25",          type: "number", full: false },
+];
+
+export default function MenuOrderForm() {
+  const [step, setStep]                     = useState(1);
+  const [info, setInfo]                     = useState({ name: "", email: "", phone: "", date: "", guests: "", notes: "" });
+  const [allergies, setAllergies]           = useState([]);
+  const [allergyError, setAllergyError]     = useState(false);
+  const [pkg, setPkg]                       = useState(null);
+  const [selected, setSelected]             = useState({});
+  const [includedBread, setIncludedBread]   = useState(null);
+  const [activeCategory, setActiveCategory] = useState("Free Bread");
+  const [byoSelected, setByoSelected]       = useState({});
+  const [submitted, setSubmitted]           = useState(false);
+  const [submitting, setSubmitting]         = useState(false);
+  const [error, setError]                   = useState("");
+
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [step]);
+
+  const selectedPkg   = PACKAGES.find(p => p.id === pkg);
+  const isBYO         = selectedPkg?.byo === true;
+  const maxFoodPicks  = selectedPkg?.picks  || 0;
+  const maxDrinkPicks = selectedPkg?.drinks || 0;
+
+  const foodSelected  = Object.values(selected).filter(i => i.category !== "Drinks").length;
+  const drinkSelected = Object.values(selected).filter(i => i.category === "Drinks").length;
+
+  const byoItems      = Object.values(byoSelected);
+  const byoTotal      = byoItems.reduce((sum, i) => sum + i.panPrice, 0);
+  const byoReady      = byoItems.length >= 2;
+
+  const toggle = (item) => {
+    setSelected(prev => {
+      const next = { ...prev };
+      if (next[item.id]) { delete next[item.id]; return next; }
+      if (item.category === "Drinks") {
+        if (drinkSelected >= maxDrinkPicks) return prev;
+      } else {
+        if (foodSelected >= maxFoodPicks) return prev;
+      }
+      next[item.id] = item;
+      return next;
+    });
+  };
+
+  const toggleBYO = (item) => {
+    setByoSelected(prev => {
+      const next = { ...prev };
+      if (next[item.id]) { delete next[item.id]; return next; }
+      next[item.id] = item;
+      return next;
+    });
+  };
+
+  const toggleAllergy = (id) => {
+    setAllergyError(false);
+    if (id === "none") { setAllergies(["none"]); return; }
+    setAllergies(prev => {
+      const w = prev.filter(a => a !== "none");
+      return w.includes(id) ? w.filter(a => a !== id) : [...w, id];
+    });
+  };
+
+  const selectedByCategory = MENU_CATS.reduce((acc, cat) => {
+    const items = Object.values(selected).filter(i => i.category === cat);
+    if (items.length) acc[cat] = items;
+    return acc;
+  }, {});
+
+  const packageReady = isBYO ? byoReady : (foodSelected === maxFoodPicks && includedBread);
+
+  const handleSubmit = async () => {
+    setSubmitting(true); setError("");
+    const orderSummary = isBYO
+      ? byoItems.map(i => `  • ${i.name} — ${fmtP(i.panPrice)}/pan (20 srv)`).join("\n")
+      : Object.entries(selectedByCategory).map(([cat, items]) => `${cat}:\n${items.map(i => `  • ${i.name}`).join("\n")}`).join("\n\n");
+
+    const body = {
+      _replyto: info.email,
+      _subject: `New Catering Order — ${info.name} | ${selectedPkg?.label}`,
+      "Customer Name":   info.name,
+      "Customer Email":  info.email,
+      "Phone":           info.phone,
+      "Event Date":      info.date,
+      "Guest Count":     info.guests,
+      "Package":         isBYO ? `Build Your Own — Total: ${fmt(byoTotal)}` : `${selectedPkg?.label} (${selectedPkg?.serves}) — ${fmt(selectedPkg?.price)}`,
+      "Included Bread":  includedBread || "N/A",
+      "Food Allergies":  allergies.join(", ") || "None indicated",
+      "Menu Selections": orderSummary,
+      "Special Notes":   info.notes || "None",
+    };
+    try {
+      const res = await fetch(FORMSPREE_ENDPOINT, {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) setSubmitted(true);
+      else setError("Submission failed. Please try again or contact us directly.");
+    } catch { setError("Network error. Please check your connection and try again."); }
+    setSubmitting(false);
+  };
+
+  const S = {
+    bg:    { background: "#080808", minHeight: "100vh", color: "#F0EBE0", fontFamily: "'Georgia', serif" },
+    wrap:  { maxWidth: "820px", margin: "0 auto", padding: "0 16px 64px" },
+    ey:    { fontSize: "10px", letterSpacing: "6px", color: "#C8A951", textTransform: "uppercase", fontFamily: "sans-serif", marginBottom: "10px" },
+    h1:    { fontSize: "clamp(26px,7vw,52px)", fontWeight: "900", fontStyle: "italic", margin: "0 0 6px", background: "linear-gradient(135deg,#F0EBE0 40%,#C8A951)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" },
+    card:  { background: "#111", border: "1px solid #1e1e1e", borderRadius: "16px", padding: "22px", marginBottom: "14px" },
+    lbl:   { fontSize: "10px", letterSpacing: "4px", color: "#C8A951", textTransform: "uppercase", fontFamily: "sans-serif", marginBottom: "14px" },
+    inp:   { width: "100%", background: "#1a1a1a", border: "1px solid #2a2a2a", borderRadius: "10px", color: "#F0EBE0", padding: "12px 14px", fontSize: "14px", fontFamily: "sans-serif", boxSizing: "border-box", outline: "none" },
+    btn:   (bg = "#C8A951", fg = "#080808") => ({ background: bg, color: fg, border: "none", padding: "14px 28px", borderRadius: "100px", fontFamily: "sans-serif", fontSize: "12px", letterSpacing: "2px", textTransform: "uppercase", fontWeight: "900", cursor: "pointer" }),
+    ghost: { background: "transparent", color: "#666", border: "1px solid #333", padding: "14px 28px", borderRadius: "100px", fontFamily: "sans-serif", fontSize: "12px", letterSpacing: "2px", textTransform: "uppercase", fontWeight: "700", cursor: "pointer" },
+  };
+
+  if (submitted) return (
+    <div style={{ ...S.bg, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div style={{ textAlign: "center", padding: "48px 24px", maxWidth: "440px" }}>
+        <div style={{ fontSize: "56px", marginBottom: "20px" }}>✦</div>
+        <div style={S.ey}>Order Received</div>
+        <h2 style={{ ...S.h1, fontSize: "30px" }}>We'll be in touch!</h2>
+        <p style={{ color: "#666", fontFamily: "sans-serif", fontSize: "14px", lineHeight: 1.7, marginTop: "12px" }}>
+          Your selections have been sent. We'll follow up at <strong style={{ color: "#C8A951" }}>{info.email}</strong> within 24 hours to confirm.
+        </p>
+        <div style={{ marginTop: "28px", background: "#111", border: "1px solid #C8A95130", borderRadius: "16px", padding: "20px", textAlign: "left" }}>
+          <div style={S.lbl}>Your Order</div>
+          <div style={{ fontSize: "15px", color: "#C8A951", fontWeight: "700", marginBottom: "6px" }}>
+            {isBYO ? `Build Your Own — ${fmt(byoTotal)}` : `${selectedPkg?.label} — ${fmt(selectedPkg?.price)}`}
+          </div>
+          {includedBread && <div style={{ fontSize: "12px", color: "#2A7E5A", fontFamily: "sans-serif", marginBottom: "10px" }}>🧇 Included Bread: {includedBread}</div>}
+          {isBYO
+            ? byoItems.map(i => <div key={i.id} style={{ fontSize: "13px", color: "#AAA", fontFamily: "sans-serif" }}>• {i.name} — {fmtP(i.panPrice)}/pan</div>)
+            : Object.entries(selectedByCategory).map(([cat, items]) => (
+              <div key={cat} style={{ marginBottom: "8px" }}>
+                <div style={{ fontSize: "10px", color: CAT_COLORS[cat], fontFamily: "sans-serif", textTransform: "uppercase", letterSpacing: "2px", marginBottom: "4px" }}>{cat}</div>
+                {items.map(i => <div key={i.id} style={{ fontSize: "13px", color: "#AAA", fontFamily: "sans-serif" }}>• {i.name}</div>)}
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  );
+
+  const Progress = () => (
+    <div style={{ display: "flex", gap: "8px", margin: "24px 0 28px", padding: "0 4px" }}>
+      {["Your Info", "Package", "Menu", "Review"].map((label, i) => (
+        <div key={i} style={{ flex: 1, textAlign: "center" }}>
+          <div style={{ height: "3px", borderRadius: "100px", marginBottom: "6px", background: step >= i + 1 ? "#C8A951" : "#1e1e1e", transition: "background 0.3s" }} />
+          <div style={{ fontSize: "9px", letterSpacing: "1px", textTransform: "uppercase", fontFamily: "sans-serif", color: step >= i + 1 ? "#C8A951" : "#444" }}>{label}</div>
+        </div>
+      ))}
+    </div>
+  );
+
+  const ItemCard = ({ item, isSelected, isDisabled, onToggle, showPrice = false }) => {
+    const color = CAT_COLORS[activeCategory] || "#C8A951";
+    const rgbMap = { "#E05C2A": "224,92,42", "#C8A951": "200,169,81", "#4A90D9": "74,144,217", "#9B4DCA": "155,77,202", "#C0773D": "192,119,61", "#D4465A": "212,70,90", "#2A7E5A": "42,126,90", "#888": "136,136,136" };
+    const rgb = rgbMap[color] || "200,169,81";
+    return (
+      <div onClick={() => !isDisabled && onToggle(item)} style={{
+        padding: "14px", borderRadius: "12px",
+        background: isSelected ? `rgba(${rgb},0.12)` : "#141414",
+        border: `1px solid ${isSelected ? color : "#222"}`,
+        cursor: isDisabled ? "not-allowed" : "pointer",
+        opacity: isDisabled ? 0.35 : 1,
+        transition: "all 0.15s", display: "flex", flexDirection: "column", gap: "6px"
+      }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
+          <div style={{ fontSize: "14px", fontWeight: "700", color: isSelected ? color : "#F0EBE0", lineHeight: 1.3, flex: 1 }}>{item.name}</div>
+          <div style={{ width: "20px", height: "20px", borderRadius: "50%", flexShrink: 0, background: isSelected ? color : "transparent", border: `2px solid ${isSelected ? color : "#333"}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "10px", color: "#080808", fontWeight: "900" }}>
+            {isSelected ? "✓" : ""}
+          </div>
+        </div>
+        <div style={{ fontSize: "11px", color: "#666", fontFamily: "sans-serif", lineHeight: 1.4 }}>{item.desc}</div>
+        {showPrice && item.panPrice && (
+          <div style={{ fontSize: "12px", color: "#C8A951", fontWeight: "700", fontFamily: "sans-serif" }}>
+            {fmtP(item.panPrice)} / pan <span style={{ color: "#555", fontWeight: "400" }}>(20 servings)</span>
+          </div>
+        )}
+        {item.tag && item.tag !== "UPCHARGE" && (
+          <div style={{ alignSelf: "flex-start", fontSize: "9px", color: color, background: `${color}18`, padding: "2px 8px", borderRadius: "100px", fontFamily: "sans-serif", letterSpacing: "1px", border: `1px solid ${color}40` }}>{item.tag}</div>
+        )}
+        {item.tag === "UPCHARGE" && (
+          <div style={{ alignSelf: "flex-start", fontSize: "9px", color: "#E05C2A", background: "rgba(224,92,42,0.1)", padding: "2px 8px", borderRadius: "100px", fontFamily: "sans-serif", letterSpacing: "1px" }}>⚑ UPCHARGE</div>
+        )}
+        {item.optOut && (
+          <div style={{ alignSelf: "flex-start", fontSize: "9px", color: "#888", background: "rgba(136,136,136,0.1)", padding: "2px 8px", borderRadius: "100px", fontFamily: "sans-serif", letterSpacing: "1px" }}>OPT OUT</div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div style={S.bg}>
+      <div style={{ textAlign: "center", padding: "40px 24px 28px", background: "radial-gradient(ellipse at 50% 0%, rgba(200,169,81,0.12) 0%, transparent 60%)", borderBottom: "1px solid #1a1a1a" }}>
+        <div style={S.ey}>Caribbean Soul Brunch Co.</div>
+        <h1 style={S.h1}>Build Your Order</h1>
+        <p style={{ fontSize: "13px", color: "#666", fontFamily: "sans-serif", margin: 0 }}>Customize your perfect brunch experience</p>
+      </div>
+
+      <div style={S.wrap}>
+        <Progress />
+
+        {/* ── STEP 1: INFO ──────────────────────────────────────────────────── */}
+        {step === 1 && (
+          <>
+            <div style={S.card}>
+              <div style={S.lbl}>Your Information</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
+                {INFO_FIELDS.map(f => (
+                  <div key={f.key} style={{ gridColumn: f.full ? "1 / -1" : "auto", display: "flex", flexDirection: "column", gap: "6px" }}>
+                    <label style={{ fontSize: "11px", letterSpacing: "2px", color: "#888", textTransform: "uppercase", fontFamily: "sans-serif" }}>{f.label}</label>
+                    <input type={f.type} placeholder={f.placeholder} value={info[f.key]}
+                      onChange={e => setInfo({ ...info, [f.key]: e.target.value })} style={S.inp} />
+                  </div>
+                ))}
+                <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "6px" }}>
+                  <label style={{ fontSize: "11px", letterSpacing: "2px", color: "#888", textTransform: "uppercase", fontFamily: "sans-serif" }}>Special Requests / Notes (Optional)</label>
+                  <textarea placeholder="Dietary needs, event theme, setup preferences..." value={info.notes}
+                    onChange={e => setInfo({ ...info, notes: e.target.value })} rows={3} style={{ ...S.inp, resize: "vertical" }} />
+                </div>
+              </div>
+            </div>
+
+            <div style={{ ...S.card, border: allergyError ? "1px solid #E05C2A" : "1px solid #1e1e1e" }}>
+              <div style={{ background: "rgba(224,92,42,0.1)", border: "1px solid rgba(224,92,42,0.3)", borderRadius: "10px", padding: "14px 16px", marginBottom: "18px" }}>
+                <div style={{ fontSize: "12px", fontWeight: "700", color: "#E05C2A", fontFamily: "sans-serif", marginBottom: "4px" }}>⚠️ Allergen Warning — Required</div>
+                <div style={{ fontSize: "12px", color: "#AAA", fontFamily: "sans-serif", lineHeight: 1.6 }}>
+                  Our kitchen handles <strong style={{ color: "#F0EBE0" }}>dairy, tree nuts, peanuts, gluten, shellfish, eggs, and soy</strong>. Cross-contamination is possible. Select all that apply.
+                </div>
+              </div>
+              <div style={S.lbl}>Food Allergies — Select All That Apply *</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "8px" }}>
+                {ALLERGY_OPTIONS.map(opt => {
+                  const active = allergies.includes(opt.id);
+                  return (
+                    <div key={opt.id} onClick={() => toggleAllergy(opt.id)} style={{ padding: "12px 14px", borderRadius: "10px", cursor: "pointer", background: active ? "rgba(200,169,81,0.12)" : "#1a1a1a", border: `1px solid ${active ? "#C8A951" : "#2a2a2a"}`, display: "flex", alignItems: "center", gap: "10px", transition: "all 0.15s" }}>
+                      <span style={{ fontSize: "18px" }}>{opt.icon}</span>
+                      <span style={{ fontSize: "13px", color: active ? "#C8A951" : "#AAA", fontFamily: "sans-serif", fontWeight: active ? "700" : "400" }}>{opt.label}</span>
+                      {active && <span style={{ marginLeft: "auto", color: "#C8A951", fontSize: "12px" }}>✓</span>}
+                    </div>
+                  );
+                })}
+              </div>
+              {allergyError && <div style={{ fontSize: "12px", color: "#E05C2A", fontFamily: "sans-serif", marginTop: "10px" }}>⚠️ Please select at least one option to continue.</div>}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <button style={S.btn()} onClick={() => {
+                if (!info.name || !info.email || !info.phone || !info.date || !info.guests) return;
+                if (!allergies.length) { setAllergyError(true); return; }
+                setStep(2);
+              }}>Next: Choose Package →</button>
+            </div>
+          </>
+        )}
+
+        {/* ── STEP 2: PACKAGE ───────────────────────────────────────────────── */}
+        {step === 2 && (
+          <>
+            <div style={{ marginBottom: "4px" }}><div style={S.lbl}>Select Your Package</div></div>
+            {PACKAGES.map(p => (
+              <div key={p.id} onClick={() => setPkg(p.id)} style={{ ...S.card, cursor: "pointer", border: `1px solid ${pkg === p.id ? "#C8A951" : "#1e1e1e"}`, background: pkg === p.id ? "rgba(200,169,81,0.07)" : "#111", transition: "all 0.2s", position: "relative", overflow: "hidden" }}>
+                {p.badge && <div style={{ position: "absolute", top: "16px", right: "16px", background: "#C8A951", color: "#080808", fontSize: "9px", letterSpacing: "2px", fontWeight: "900", padding: "4px 10px", borderRadius: "100px", fontFamily: "sans-serif" }}>{p.badge}</div>}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", paddingRight: p.badge ? "100px" : "0" }}>
+                  <div>
+                    <div style={{ fontSize: "22px", fontWeight: "900", marginBottom: "4px", color: pkg === p.id ? "#C8A951" : "#F0EBE0" }}>{p.label}</div>
+                    <div style={{ fontSize: "13px", color: "#777", fontFamily: "sans-serif", marginBottom: "4px" }}>{p.desc}</div>
+                    <div style={{ fontSize: "12px", color: "#2A7E5A", fontFamily: "sans-serif" }}>👥 {p.serves}</div>
+                    {p.drinks > 0 && <div style={{ fontSize: "12px", color: "#4A90D9", fontFamily: "sans-serif", marginTop: "4px" }}>✓ Includes {p.drinks} free drink selections</div>}
+                    {p.byo && <div style={{ fontSize: "12px", color: "#E05C2A", fontFamily: "sans-serif", marginTop: "4px" }}>⚑ Minimum 2 dishes required</div>}
+                  </div>
+                  <div style={{ textAlign: "right", flexShrink: 0, marginLeft: "16px" }}>
+                    {p.price ? (
+                      <>
+                        <div style={{ fontSize: "34px", fontWeight: "900", color: "#C8A951", lineHeight: 1 }}>{fmt(p.price)}</div>
+                        <div style={{ fontSize: "11px", color: "#555", fontFamily: "sans-serif" }}>flat rate</div>
+                      </>
+                    ) : (
+                      <>
+                        <div style={{ fontSize: "20px", fontWeight: "900", color: "#C8A951", lineHeight: 1 }}>Per Pan</div>
+                        <div style={{ fontSize: "11px", color: "#555", fontFamily: "sans-serif" }}>priced by dish</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {pkg === p.id && (
+                  <div style={{ marginTop: "14px", padding: "10px 14px", background: "rgba(200,169,81,0.1)", borderRadius: "8px", fontFamily: "sans-serif", fontSize: "12px", color: "#C8A951" }}>
+                    ✦ Selected{!p.byo ? ` — choose any ${p.picks} food items + ${p.drinks} drinks` : " — select dishes below, priced per pan (20 servings)"}
+                  </div>
+                )}
+              </div>
+            ))}
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <button style={S.ghost} onClick={() => setStep(1)}>← Back</button>
+              <button style={S.btn(pkg ? "#C8A951" : "#333", pkg ? "#080808" : "#666")}
+                onClick={() => { if (pkg) { setSelected({}); setByoSelected({}); setIncludedBread(null); setActiveCategory("Free Bread"); setStep(3); } }}>
+                Next: Select Menu →
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* ── STEP 3: MENU ──────────────────────────────────────────────────── */}
+        {step === 3 && (
+          <>
+            {/* Counter Bar */}
+            <div style={{ ...S.card, padding: "16px 22px", marginBottom: "12px" }}>
+              {isBYO ? (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                  <div style={{ fontFamily: "sans-serif" }}>
+                    <div style={{ display: "flex", alignItems: "baseline", gap: "6px" }}>
+                      <span style={{ fontSize: "30px", fontWeight: "900", color: byoReady ? "#2A7E5A" : "#C8A951" }}>{byoItems.length}</span>
+                      <span style={{ fontSize: "14px", color: "#555" }}>dishes selected</span>
+                      <span style={{ fontSize: "11px", color: byoReady ? "#2A7E5A" : "#E05C2A", marginLeft: "8px" }}>{byoReady ? "✓ Min met" : "⚑ Min 2 required"}</span>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: "22px", fontWeight: "900", color: "#C8A951" }}>{fmt(byoTotal)}</div>
+                </div>
+              ) : (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+                  <div style={{ fontFamily: "sans-serif" }}>
+                    <div style={{ display: "flex", alignItems: "baseline", gap: "4px" }}>
+                      <span style={{ fontSize: "30px", fontWeight: "900", color: foodSelected === maxFoodPicks ? "#2A7E5A" : "#C8A951" }}>{foodSelected}</span>
+                      <span style={{ fontSize: "14px", color: "#555" }}>/{maxFoodPicks} food</span>
+                      <span style={{ fontSize: "20px", marginLeft: "12px", fontWeight: "900", color: drinkSelected === maxDrinkPicks ? "#2A7E5A" : "#4A90D9" }}>{drinkSelected}</span>
+                      <span style={{ fontSize: "14px", color: "#555" }}>/{maxDrinkPicks} drinks</span>
+                    </div>
+                    {selectedPkg?.drinks > 0 && <div style={{ fontSize: "11px", color: "#4A90D9", marginTop: "2px" }}>✓ {maxDrinkPicks} free drinks — select from Drinks tab</div>}
+                  </div>
+                  <div style={{ display: "flex", gap: "5px", flexWrap: "wrap" }}>
+                    {Array.from({ length: maxFoodPicks }).map((_, i) => (
+                      <div key={i} style={{ width: "9px", height: "9px", borderRadius: "50%", background: i < foodSelected ? "#C8A951" : "#222", transition: "background 0.2s" }} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Category Tabs */}
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "14px" }}>
+              {(isBYO ? ["Build Your Own", "Free Bread"] : ALL_CATS).map(cat => (
+                <button key={cat} onClick={() => setActiveCategory(cat)} style={{
+                  padding: "7px 13px", borderRadius: "100px",
+                  background: activeCategory === cat ? CAT_COLORS[cat] : "transparent",
+                  border: `1px solid ${activeCategory === cat ? CAT_COLORS[cat] : "#2a2a2a"}`,
+                  color: activeCategory === cat ? (cat === "Add-Ons" ? "#F0EBE0" : "#080808") : "#777",
+                  fontFamily: "sans-serif", fontSize: "11px", letterSpacing: "1px",
+                  textTransform: "uppercase", cursor: "pointer", fontWeight: "700", transition: "all 0.15s"
+                }}>
+                  {CAT_ICONS[cat]} {cat}
+                </button>
+              ))}
+            </div>
+
+            {/* ── FREE BREAD TAB ── */}
+            {activeCategory === "Free Bread" && (
+              <div style={{ ...S.card, border: `1px solid ${includedBread ? "#2A7E5A" : "#1e1e1e"}` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                  <div style={S.lbl}>Choose Your Included Bread</div>
+                  <div style={{ fontSize: "11px", color: "#2A7E5A", fontFamily: "sans-serif", background: "rgba(42,126,90,0.1)", padding: "4px 10px", borderRadius: "100px", border: "1px solid rgba(42,126,90,0.3)" }}>✓ Included Free</div>
+                </div>
+                <div style={{ fontSize: "12px", color: "#666", fontFamily: "sans-serif", marginBottom: "14px" }}>Pick 1 — or opt out if you're ordering a specialty bread</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "8px" }}>
+                  {FREE_BREAD_OPTIONS.map(b => {
+                    const active = includedBread === b.name;
+                    return (
+                      <div key={b.id} onClick={() => setIncludedBread(active ? null : b.name)} style={{
+                        padding: "14px", borderRadius: "12px", cursor: "pointer",
+                        background: active ? "rgba(42,126,90,0.15)" : "#1a1a1a",
+                        border: `1px solid ${active ? "#2A7E5A" : "#2a2a2a"}`,
+                        transition: "all 0.15s"
+                      }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
+                          <div style={{ fontSize: "14px", fontWeight: "700", color: active ? "#2A7E5A" : b.optOut ? "#888" : "#F0EBE0", flex: 1 }}>{b.name}</div>
+                          <div style={{ width: "20px", height: "20px", borderRadius: "50%", flexShrink: 0, background: active ? "#2A7E5A" : "transparent", border: `2px solid ${active ? "#2A7E5A" : "#333"}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "10px", color: "#080808", fontWeight: "900" }}>
+                            {active ? "✓" : ""}
+                          </div>
+                        </div>
+                        <div style={{ fontSize: "11px", color: "#666", fontFamily: "sans-serif", marginTop: "4px", lineHeight: 1.4 }}>{b.desc}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ── BUILD YOUR OWN TAB ── */}
+            {activeCategory === "Build Your Own" && (
+              <>
+                <div style={{ ...S.card, border: "1px solid rgba(200,169,81,0.2)", padding: "16px 22px", marginBottom: "12px" }}>
+                  <div style={{ fontSize: "12px", color: "#888", fontFamily: "sans-serif", lineHeight: 1.6 }}>
+                    Select any dishes from the menu below. Each pan serves <strong style={{ color: "#C8A951" }}>20 people</strong>. Minimum <strong style={{ color: "#E05C2A" }}>2 dishes</strong> required. Your total updates automatically.
+                  </div>
+                </div>
+                {Object.entries(MENU).filter(([cat]) => cat !== "Add-Ons").map(([cat, items]) => (
+                  <div key={cat} style={{ marginBottom: "20px" }}>
+                    <div style={{ fontSize: "10px", letterSpacing: "3px", color: CAT_COLORS[cat], textTransform: "uppercase", fontFamily: "sans-serif", marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
+                      {CAT_ICONS[cat]} {cat}
+                      <div style={{ flex: 1, height: "1px", background: `${CAT_COLORS[cat]}25` }} />
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "10px" }}>
+                      {items.map(item => (
+                        <ItemCard key={item.id} item={{ ...item, category: cat }} isSelected={!!byoSelected[item.id]} isDisabled={false} onToggle={toggleBYO} showPrice={true} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {byoItems.length > 0 && (
+                  <div style={{ ...S.card, border: "1px solid rgba(200,169,81,0.3)", marginTop: "8px" }}>
+                    <div style={S.lbl}>Your BYO Selections</div>
+                    {byoItems.map(i => (
+                      <div key={i.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 0", borderBottom: "1px solid #1a1a1a", fontFamily: "sans-serif" }}>
+                        <span style={{ fontSize: "13px", color: "#CCC" }}>• {i.name}</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                          <span style={{ fontSize: "13px", color: "#C8A951", fontWeight: "700" }}>{fmtP(i.panPrice)}/pan</span>
+                          <button onClick={() => toggleBYO(i)} style={{ background: "none", border: "none", color: "#555", cursor: "pointer", fontSize: "14px", padding: "0 4px" }}>✕</button>
+                        </div>
+                      </div>
+                    ))}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "12px" }}>
+                      <span style={{ fontSize: "13px", color: "#888", fontFamily: "sans-serif" }}>Total ({byoItems.length} dishes)</span>
+                      <span style={{ fontSize: "22px", fontWeight: "900", color: "#C8A951" }}>{fmt(byoTotal)}</span>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* ── REGULAR MENU TABS ── */}
+            {activeCategory !== "Free Bread" && activeCategory !== "Build Your Own" && MENU[activeCategory] && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "10px", marginBottom: "16px" }}>
+                {MENU[activeCategory].map(item => {
+                  const itemWithCat = { ...item, category: activeCategory };
+                  const isSelected  = !!selected[item.id];
+                  const isDrink     = activeCategory === "Drinks";
+                  const isDisabled  = !isSelected && (isDrink ? drinkSelected >= maxDrinkPicks : foodSelected >= maxFoodPicks);
+                  return <ItemCard key={item.id} item={itemWithCat} isSelected={isSelected} isDisabled={isDisabled} onToggle={toggle} showPrice={false} />;
+                })}
+              </div>
+            )}
+
+            {/* Selection Summary (non-BYO) */}
+            {!isBYO && Object.keys(selected).length > 0 && (
+              <div style={{ ...S.card, marginBottom: "16px" }}>
+                <div style={S.lbl}>Your Selections</div>
+                {Object.entries(selectedByCategory).map(([cat, items]) => (
+                  <div key={cat} style={{ marginBottom: "12px" }}>
+                    <div style={{ fontSize: "10px", letterSpacing: "2px", color: CAT_COLORS[cat], textTransform: "uppercase", fontFamily: "sans-serif", marginBottom: "6px" }}>{CAT_ICONS[cat]} {cat}</div>
+                    {items.map(i => (
+                      <div key={i.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "5px 0", borderBottom: "1px solid #1a1a1a" }}>
+                        <span style={{ fontSize: "13px", color: "#CCC", fontFamily: "sans-serif" }}>• {i.name}</span>
+                        <button onClick={e => { e.stopPropagation(); toggle(i); }} style={{ background: "none", border: "none", color: "#555", cursor: "pointer", fontSize: "14px", padding: "0 4px" }}>✕</button>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <button style={S.ghost} onClick={() => setStep(2)}>← Back</button>
+              <button
+                style={S.btn(packageReady ? "#C8A951" : "#333", packageReady ? "#080808" : "#666")}
+                onClick={() => { if (packageReady) setStep(4); }}
+              >
+                Review Order →
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* ── STEP 4: REVIEW ────────────────────────────────────────────────── */}
+        {step === 4 && (
+          <>
+            <div style={S.card}>
+              <div style={S.lbl}>Contact Information</div>
+              {[["Name", info.name], ["Email", info.email], ["Phone", info.phone], ["Event Date", info.date], ["Guests", info.guests]].map(([label, val]) => (
+                <div key={label} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #1a1a1a", fontFamily: "sans-serif" }}>
+                  <span style={{ fontSize: "13px", color: "#666" }}>{label}</span>
+                  <span style={{ fontSize: "13px", color: "#F0EBE0" }}>{val}</span>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ ...S.card, border: "1px solid rgba(224,92,42,0.25)" }}>
+              <div style={S.lbl}>Food Allergies Noted</div>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                {allergies.map(id => {
+                  const opt = ALLERGY_OPTIONS.find(a => a.id === id);
+                  return <div key={id} style={{ fontSize: "12px", color: "#E05C2A", background: "rgba(224,92,42,0.1)", padding: "5px 12px", borderRadius: "100px", border: "1px solid rgba(224,92,42,0.3)", fontFamily: "sans-serif" }}>{opt?.icon} {opt?.label}</div>;
+                })}
+              </div>
+            </div>
+
+            <div style={{ ...S.card, border: "1px solid #C8A95130" }}>
+              <div style={S.lbl}>Package</div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div>
+                  <div style={{ fontSize: "22px", fontWeight: "700" }}>{selectedPkg?.label}</div>
+                  <div style={{ fontSize: "13px", color: "#666", fontFamily: "sans-serif" }}>{selectedPkg?.serves}</div>
+                </div>
+                <div style={{ fontSize: "32px", fontWeight: "900", color: "#C8A951" }}>
+                  {isBYO ? fmt(byoTotal) : fmt(selectedPkg?.price)}
+                </div>
+              </div>
+            </div>
+
+            {includedBread && (
+              <div style={{ ...S.card, border: "1px solid rgba(42,126,90,0.25)" }}>
+                <div style={S.lbl}>Included Bread</div>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  <div style={{ width: "5px", height: "5px", borderRadius: "50%", background: "#2A7E5A", flexShrink: 0 }} />
+                  <span style={{ fontSize: "14px", color: "#F0EBE0" }}>{includedBread}</span>
+                  <span style={{ fontSize: "11px", color: "#2A7E5A", marginLeft: "auto", fontFamily: "sans-serif" }}>Included</span>
+                </div>
+              </div>
+            )}
+
+            <div style={S.card}>
+              <div style={S.lbl}>Menu Selections</div>
+              {isBYO ? (
+                <>
+                  {byoItems.map(i => (
+                    <div key={i.id} style={{ display: "flex", justifyContent: "space-between", gap: "10px", padding: "8px 0", borderBottom: "1px solid #1a1a1a" }}>
+                      <div>
+                        <div style={{ fontSize: "14px", color: "#F0EBE0" }}>{i.name}</div>
+                        <div style={{ fontSize: "11px", color: "#555", fontFamily: "sans-serif" }}>{i.desc}</div>
+                      </div>
+                      <span style={{ fontSize: "13px", color: "#C8A951", fontWeight: "700", fontFamily: "sans-serif", whiteSpace: "nowrap" }}>{fmtP(i.panPrice)}/pan</span>
+                    </div>
+                  ))}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "14px" }}>
+                    <span style={{ fontSize: "13px", color: "#888", fontFamily: "sans-serif" }}>Total ({byoItems.length} pans)</span>
+                    <span style={{ fontSize: "24px", fontWeight: "900", color: "#C8A951" }}>{fmt(byoTotal)}</span>
+                  </div>
+                </>
+              ) : (
+                Object.entries(selectedByCategory).map(([cat, items]) => (
+                  <div key={cat} style={{ marginBottom: "18px" }}>
+                    <div style={{ fontSize: "10px", letterSpacing: "3px", color: CAT_COLORS[cat], textTransform: "uppercase", fontFamily: "sans-serif", marginBottom: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
+                      {CAT_ICONS[cat]} {cat}
+                      <div style={{ flex: 1, height: "1px", background: `${CAT_COLORS[cat]}25` }} />
+                    </div>
+                    {items.map(i => (
+                      <div key={i.id} style={{ display: "flex", gap: "10px", padding: "7px 0", borderBottom: "1px solid #1a1a1a" }}>
+                        <div style={{ width: "5px", height: "5px", borderRadius: "50%", background: CAT_COLORS[cat], flexShrink: 0, marginTop: "6px" }} />
+                        <div>
+                          <div style={{ fontSize: "14px", color: "#F0EBE0" }}>{i.name}</div>
+                          <div style={{ fontSize: "11px", color: "#555", fontFamily: "sans-serif" }}>{i.desc}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {info.notes && (
+              <div style={S.card}>
+                <div style={S.lbl}>Special Notes</div>
+                <div style={{ fontSize: "14px", color: "#AAA", fontFamily: "sans-serif", lineHeight: 1.5 }}>{info.notes}</div>
+              </div>
+            )}
+
+            {error && <div style={{ background: "rgba(224,92,42,0.1)", border: "1px solid #E05C2A50", borderRadius: "10px", padding: "14px 18px", marginBottom: "14px", fontFamily: "sans-serif", fontSize: "13px", color: "#E05C2A" }}>{error}</div>}
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <button style={S.ghost} onClick={() => setStep(3)}>← Edit Menu</button>
+              <button style={S.btn()} onClick={handleSubmit} disabled={submitting}>{submitting ? "Sending…" : "Submit Order ✦"}</button>
+            </div>
+            <div style={{ textAlign: "center", marginTop: "14px", fontSize: "11px", color: "#444", fontFamily: "sans-serif" }}>We'll confirm your booking within 24 hours</div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
